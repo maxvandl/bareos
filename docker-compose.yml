@@ -25,14 +25,25 @@ x-bareos-caps: &bareos-caps
   - SETGID
 
 services:
+  # Build only (never started): compiles Bareos from the upstream release tag
+  # into .deb packages that the four Bareos images install
+  bareos-debs:
+    build:
+      context: ./packages/
+      args:
+        UBUNTU_VERSION: ${UBUNTU_VERSION:-26.04}
+    image: bareos-debs:25.1.3-ubuntu${UBUNTU_VERSION:-26.04}
+    profiles: ["build"]
+
   bareos-dir:
     <<: *hardening
     build:
       context: ./director-pgsql/
+      additional_contexts:
+        bareos-debs: service:bareos-debs
       args:
         UBUNTU_VERSION: ${UBUNTU_VERSION:-26.04}
-    image: bareos-dir:25.1.2-ubuntu${UBUNTU_VERSION:-26.04}
-    platform: linux/amd64 # Bareos community repo ships amd64 packages only
+    image: bareos-dir:25.1.3-ubuntu${UBUNTU_VERSION:-26.04}
     cap_add: *bareos-caps
     mem_limit: 1g
     volumes:
@@ -87,10 +98,11 @@ services:
     <<: *hardening
     build:
       context: ./storage/
+      additional_contexts:
+        bareos-debs: service:bareos-debs
       args:
         UBUNTU_VERSION: ${UBUNTU_VERSION:-26.04}
-    image: bareos-storage:25.1.2-ubuntu${UBUNTU_VERSION:-26.04}
-    platform: linux/amd64
+    image: bareos-storage:25.1.3-ubuntu${UBUNTU_VERSION:-26.04}
     cap_add: *bareos-caps
     mem_limit: 1g
     ports:
@@ -116,10 +128,11 @@ services:
     <<: *hardening
     build:
       context: ./client/
+      additional_contexts:
+        bareos-debs: service:bareos-debs
       args:
         UBUNTU_VERSION: ${UBUNTU_VERSION:-26.04}
-    image: bareos-client:25.1.2-ubuntu${UBUNTU_VERSION:-26.04}
-    platform: linux/amd64
+    image: bareos-client:25.1.3-ubuntu${UBUNTU_VERSION:-26.04}
     cap_add: *bareos-caps
     # To back up host paths as root add:
     #   environment: FORCE_ROOT=true
@@ -149,9 +162,11 @@ services:
     <<: *hardening
     build:
       context: ./webui/
+      additional_contexts:
+        bareos-debs: service:bareos-debs
       args:
         UBUNTU_VERSION: ${UBUNTU_VERSION:-26.04}
-    image: bareos-webui:25.1.2-ubuntu${UBUNTU_VERSION:-26.04} # bareos-webui is arch-independent: runs natively, no amd64 emulation
+    image: bareos-webui:25.1.3-ubuntu${UBUNTU_VERSION:-26.04}
     init: true # reap apache/php-fpm workers
     cap_add:
       - CHOWN
@@ -182,7 +197,7 @@ services:
 
   bareos-db:
     <<: *hardening
-    image: postgres:18@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336
+    image: postgres:19@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
     cap_add: *bareos-caps
     mem_limit: 1g
     shm_size: 256m
@@ -265,7 +280,7 @@ services:
   # container that keeps the catalog password in its env.
   bareos-exporter:
     <<: *hardening
-    image: vierbergenlars/bareos_exporter:v0.6.0
+    image: vierbergenlars/bareos_exporter:v0.6.0@sha256:a950f10aa04f8d16ba50a0a64ffafdc13b52df687d90bafa1619ee8c3f93515e
     mem_limit: 128m
     ports:
       - 127.0.0.1:9625:9625

@@ -2,8 +2,8 @@
 ARG UBUNTU_VERSION=26.04
 # Base images pinned by digest; UBUNTU_VERSION selects the variant:
 # 26.04 = latest release (default), 24.04 = previous LTS
-FROM ubuntu:24.04@sha256:534baea6a22c03a63003dbc8dbe78fe34bc0d7e595d9a9dc9834884ff530eb55 AS base-24.04
-FROM ubuntu:26.04@sha256:f144425ff09be612d6d9ad965196e9cdc23dae1f42110a8a11a3e9a8198759f7 AS base-26.04
+FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391 AS base-24.04
+FROM ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd AS base-26.04
 # hadolint ignore=DL3006
 FROM base-${UBUNTU_VERSION}
 ARG UBUNTU_VERSION
@@ -13,44 +13,22 @@ LABEL maintainer="MAYANGINDEX LLC" \
       org.opencontainers.image.source="https://github.com/maxvandl/bareos" \
       org.opencontainers.image.licenses="MIT"
 
-ARG BUILD_DATE
-ARG NAME
-ARG VCS_REF
-ARG VERSION
-# See director-pgsql/Dockerfile for subscription repository usage
-ARG BAREOS_REPO=https://download.bareos.org/current/xUbuntu_${UBUNTU_VERSION}/
-# Fingerprint of the repository signing key; empty disables the check (subscription repo uses another key)
-ARG BAREOS_KEY_FPR=82834CF002D89BA55C1ED0AA42DA24A6DFEF9127
-
-LABEL org.label-schema.schema-version="1.0" \
-      org.label-schema.build-date=$BUILD_DATE \
-      org.label-schema.name=$NAME \
-      org.label-schema.vcs-ref=$VCS_REF \
-      org.label-schema.vcs-url="https://github.com/maxvandl/bareos" \
-      org.label-schema.version=$VERSION
-
 ENV TZ="UTC"
 ENV DEBIAN_FRONTEND=noninteractive
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# Bareos packages come from the "bareos-debs" build context (see packages/Dockerfile)
 # hadolint ignore=DL3008
-RUN --mount=type=secret,id=bareos_auth,target=/etc/apt/auth.conf.d/bareos.conf,required=false \
+RUN --mount=type=bind,from=bareos-debs,target=/debs \
     apt-get update -qq \
- && apt-get -qq -y install --no-install-recommends curl tzdata gnupg ca-certificates \
- && install -d -m 0755 /etc/apt/keyrings \
- && auth=() \
- && if [ -s /etc/apt/auth.conf.d/bareos.conf ]; then auth=(--netrc-file /etc/apt/auth.conf.d/bareos.conf); fi \
- && curl -fsSL "${auth[@]}" "${BAREOS_REPO}Release.key" -o /tmp/bareos.asc \
- && if [ -n "${BAREOS_KEY_FPR}" ]; then gpg --show-keys --with-colons /tmp/bareos.asc | grep -q "^fpr:*${BAREOS_KEY_FPR}:" || { echo "Bareos repository key fingerprint mismatch" >&2; exit 1; }; fi \
- && gpg --dearmor -o /etc/apt/keyrings/bareos.gpg < /tmp/bareos.asc \
- && echo "deb [signed-by=/etc/apt/keyrings/bareos.gpg] ${BAREOS_REPO} /" \
-    > /etc/apt/sources.list.d/bareos.list \
+ && apt-get -qq -y install --no-install-recommends curl tzdata ca-certificates \
+ && echo "deb [trusted=yes] file:/debs ./" > /etc/apt/sources.list.d/bareos.list \
  && apt-get update -qq \
  && apt-get install -qq -y --no-install-recommends \
     apache2 php-fpm php-intl php-curl bareos-webui \
  && apt-get clean \
- && rm -rf /var/lib/apt/lists/* /tmp/*.asc \
+ && rm -rf /var/lib/apt/lists/* /etc/apt/sources.list.d/bareos.list \
  && dpkg-query -W -f='${Version}\n' bareos-webui > /etc/bareos-version
 
 # Wire apache to php-fpm, enable webui alias and redirect / to it

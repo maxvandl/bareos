@@ -1,4 +1,4 @@
-# Contributing to barcus/bareos docker image project
+# Contributing to the bareos docker image project
 
 We love your input! We want to make contributing to this project as easy and
 transparent as possible, whether it's:
@@ -20,7 +20,7 @@ So All Code Changes Happen Through Pull Requests
 Pull requests are the best way to propose changes to the codebase (we use
 [Github Flow][github-flow]. We actively welcome your pull requests:
 
-1. Fork the repo and create your branch from `master`.
+1. Fork the repo and create your branch from `main`.
 1. If you've added code that should be tested, add tests.
 1. If you've changed APIs, update the documentation.
 1. Ensure the test suite passes.
@@ -57,6 +57,6 @@ This document was adapted from the open-source contribution guidelines
 for [Facebook's Draft][source-md]
 
 [github-flow]: https://guides.github.com/introduction/flow/index.html
-[issue-href]: https://github.com/barcus/bareos/issues
+[issue-href]: https://github.com/maxvandl/bareos/issues
 [source-md]: https://gist.github.com/briandk/3d2e8b3ec8daf5a27a62
 [mit-license]: http://choosealicense.com/licenses/mit/

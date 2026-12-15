@@ -104,14 +104,12 @@ if [ ! -f /etc/bareos/bareos-config.control ]; then
 	touch /etc/bareos/bareos-config.control
 fi
 
-if [ -z "${CI_TEST:-}" ]; then
-	# Waiting Postgresql is up
-	until pg_isready --host="${DB_HOST}" --port="${DB_PORT}" --username="${DB_ADMIN_USER}"; do
-		echo "Waiting for postgresql..."
-		sleep 5
-	done
-	echo "...postgresql is alive"
-fi
+# Waiting Postgresql is up
+until pg_isready --host="${DB_HOST}" --port="${DB_PORT}" --username="${DB_ADMIN_USER}"; do
+	echo "Waiting for postgresql..."
+	sleep 5
+done
+echo "...postgresql is alive"
 
 export PGUSER="${DB_ADMIN_USER}"
 export PGHOST="${DB_HOST}"

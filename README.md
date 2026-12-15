@@ -16,7 +16,7 @@ catalog and a Postfix relay for job reports.
 | `bareos-sd`    | `./storage`        | Storage daemon, volumes on disk     | `${SD_BIND}:9103`      |
 | `bareos-fd`    | `./client`         | File daemon (also backs up catalog) | none (9102 internal)   |
 | `bareos-webui` | `./webui`          | Web UI (Apache + PHP-FPM)           | `${WEBUI_BIND}:8080`   |
-| `bareos-db`    | `postgres:18`      | Catalog database                    | none, internal network |
+| `bareos-db`    | `postgres:19`      | Catalog database                    | none, internal network |
 | `smtpd`        | `./smtpd`          | Postfix relay for job reports       | none (8025 internal)   |
 | `bareos-api`   | `./api`            | REST API                            | `127.0.0.1:8000`       |
 | `bareos-exporter` | `vierbergenlars/bareos_exporter` | Prometheus metrics       | `127.0.0.1:9625`       |
@@ -31,28 +31,26 @@ Every image is built from Ubuntu in two flavours, selected with the
 | `*-ubuntu26.04`  | `ubuntu:26.04` | Latest release, default, also tagged bare |
 | `*-ubuntu24.04`  | `ubuntu:24.04` | Previous LTS                              |
 
-Bareos packages come from the official repository
-`download.bareos.org/current/xUbuntu_<version>` (stable branch; amd64 only).
+Bareos is compiled from the upstream release tag (`Release/25.1.3`, pinned by
+commit) into `.deb` packages by `packages/Dockerfile`; the director, storage,
+file daemon and web UI images install those packages. The community
+repository `download.bareos.org/current` is not used: it only carries
+pre-releases of the next major version.
 The PostgreSQL client in the director and file daemon images comes from
 `apt.postgresql.org` and matches the catalog server major (`PG_CLIENT_VERSION`,
-default `18`) so `pg_dump` for the catalog backup is compatible.
+default `19`) so `pg_dump` for the catalog backup is compatible.
 
-To build against the Bareos subscription repository instead:
-
-```bash
-printf 'machine download.bareos.com login <user> password <token>\n' > auth.conf
-docker compose build \
-  --build-arg BAREOS_REPO=https://download.bareos.com/bareos/release/25/xUbuntu_26.04/ \
-  --secret id=bareos_auth,src=auth.conf
-```
+To move to another Bareos release change `BAREOS_VERSION` and `BAREOS_COMMIT`
+in `packages/Dockerfile` (and the image tags in `docker-compose.yml`).
 
 ## Requirements
 
 - [Docker][docker-href] with [Compose v2][docker-compose-href]
-- On Apple Silicon: director, storage and client run as `linux/amd64` under
-  emulation (Bareos ships amd64 packages only). Web UI, API, Postfix and
-  PostgreSQL run natively. Enabling _Use Rosetta for x86_64/amd64 emulation_
-  in Docker Desktop makes emulated containers faster and more stable.
+- GNU Make (optional, see `make help`)
+- The first build compiles Bareos, which takes a few minutes. Everything is
+  built for the host architecture, so the stack runs natively on Apple
+  Silicon; the published images of the director, storage and file daemon are
+  `linux/amd64` only.
 
 ## Quick start
 
@@ -60,7 +58,7 @@ docker compose build \
 cp .env.dist .env
 # replace every "changeme" and set ADMIN_MAIL, e.g.:
 #   openssl rand -hex 24
-docker compose build
+make                 # or: docker compose build
 docker compose up -d
 ```
 
@@ -207,16 +205,16 @@ fileset for the mounted paths.
   image never share secrets. Previously committed configuration with such
   passwords still exists in git history (commit `4b9041a`); treat those values
   as compromised.
-- Repository signing keys (Bareos, PGDG) are verified against pinned
-  fingerprints at build time (`BAREOS_KEY_FPR`, empty disables the check for
-  the subscription repository).
+- The Bareos source is fetched from the upstream release tag and the build
+  fails unless it resolves to the pinned commit (`BAREOS_COMMIT`); the PGDG
+  repository signing key is verified against a pinned fingerprint.
 - Images are pinned by digest, scanned with Trivy before push, signed with
   cosign and published with SBOM and provenance. See [SECURITY.md](SECURITY.md).
 
 ## PostgreSQL upgrade
 
-The stack uses `postgres:18`, which stores data in
-`/var/lib/postgresql/18/docker` inside the mounted `data/pgsql`. Major upgrades
+The stack uses `postgres:19`, which stores data in
+`/var/lib/postgresql/19/docker` inside the mounted `data/pgsql`. Major upgrades
 require migrating the data directory, e.g. with
 [postgresql-upgrade][psql-upgrade-href] or `pg_dump`/`pg_restore`. Bump
 `PG_CLIENT_VERSION` in `director-pgsql/Dockerfile` and `client/Dockerfile`
@@ -227,12 +225,11 @@ After upgrading Bareos itself, start the director once with
 
 ## Troubleshooting
 
-- **`bareos-fd` restarts with `fatal error: taggedPointerPack`** – a Go
-  binary crashed under amd64 emulation. The client uses `setpriv` instead of
-  `gosu` for this reason; rebuild the image with `docker compose build bareos-fd`.
 - **Web UI returns 503** – PHP-FPM is not running. Check
-  `docker compose logs bareos-webui`; the web UI must not run with
-  `platform: linux/amd64` on Apple Silicon.
+  `docker compose logs bareos-webui`.
+- **Web UI answers `Forbidden.` (403) to a login sent by a script** – it
+  rejects POST requests without same-origin proof; send an `Origin` header
+  matching the URL (browsers do this on their own).
 - **Director cannot connect to the catalog** – the configuration in
   `data/bareos/config/director` was created with other passwords than `.env`.
   See the reset procedure above.
@@ -252,6 +249,7 @@ After upgrading Bareos itself, start the director once with
 
 | Path              | Content                                                |
 | ----------------- | ------------------------------------------------------ |
+| `packages/`       | Builds the Bareos `.deb` packages from source          |
 | `director-pgsql/` | Director image, entrypoint, `admin.conf`, `webhook-notify` |
 | `storage/`        | Storage daemon image                                   |
 | `client/`         | File daemon image                                      |
@@ -273,8 +271,8 @@ pre-commit run --all-files
 
 ### CI and updates
 
-- `docker-publish.yml` builds every component × Ubuntu variant on pushes, PRs,
-  tags and weekly; scans each image with Trivy (fixable `CRITICAL` fails the
+- `docker-publish.yml` compiles the Bareos packages once per Ubuntu variant,
+  builds every component × Ubuntu variant on pushes, PRs, tags and weekly; scans each image with Trivy (fixable `CRITICAL` fails the
   build, results go to code scanning); starts the whole stack per Ubuntu
   variant (`compose-test`) and checks director ↔ sd/fd connectivity, a web UI
   login and a rendered `/bareos-webui/dashboard/`, that no password is left in

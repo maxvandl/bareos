@@ -6,7 +6,8 @@ set -euo pipefail
 # Resolve VAR from VAR_FILE (compose/docker secrets) when the file variant is set
 file_env() {
 	local var="$1" file_var="${1}_FILE"
-	if [ -n "${!file_var:-}" ]; then
+	# SMTP_PASSWORD is optional: compose may not create the file for an empty secret
+	if [ -n "${!file_var:-}" ] && [ -e "${!file_var}" ]; then
 		if [ -n "${!var:-}" ]; then
 			echo "Both ${var} and ${file_var} are set" >&2
 			exit 1

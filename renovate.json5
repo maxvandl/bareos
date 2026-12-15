@@ -20,7 +20,7 @@
     'custom.regex',
   ],
 
-  // Keep digests fresh for pinned images (ubuntu:26.04@sha256..., postgres:18@sha256...)
+  // Keep digests fresh for pinned images (ubuntu:26.04@sha256..., postgres:19@sha256...)
   pinDigests: true,
 
   automerge: true,
@@ -70,7 +70,7 @@
       datasourceTemplate: 'pypi',
     },
     {
-      // ARG PG_CLIENT_VERSION=18 must follow the postgres image major in docker-compose.yml
+      // ARG PG_CLIENT_VERSION=19 must follow the postgres image major in docker-compose.yml
       customType: 'regex',
       managerFilePatterns: ['/Dockerfile$/'],
       matchStrings: ['ARG PG_CLIENT_VERSION=(?<currentValue>\\d+)'],

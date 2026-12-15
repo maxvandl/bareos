@@ -1,0 +1,9 @@
+# Accepted Trivy misconfiguration findings (Dockerfile checks)
+
+# Entrypoints start as root to fix volume ownership, then drop to an
+# unprivileged user (bareos / www-data / postfix); see docker-compose.yml cap_drop
+DS-0002
+# False positive: "FROM base-${UBUNTU_VERSION}" is a build stage pinned by digest
+DS-0001
+# Health checks are defined in docker-compose.yml
+DS-0026

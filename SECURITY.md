@@ -9,10 +9,11 @@ current.
 
 | Image variant        | Base image   | Bareos packages                           |
 | -------------------- | ------------ | ----------------------------------------- |
-| `*-ubuntu26.04`      | Ubuntu 26.04 | download.bareos.org/current (stable branch) |
-| `*-ubuntu24.04`      | Ubuntu 24.04 | download.bareos.org/current (stable branch) |
+| `*-ubuntu26.04`      | Ubuntu 26.04 | built from the upstream release tag       |
+| `*-ubuntu24.04`      | Ubuntu 24.04 | built from the upstream release tag       |
 
-Older tags are not patched.
+Older tags are not patched. The Bareos version is pinned (currently 25.1.3):
+weekly rebuilds refresh the Ubuntu packages, not Bareos itself.
 
 ## Reporting a vulnerability
 
