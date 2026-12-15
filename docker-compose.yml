@@ -33,7 +33,7 @@ services:
       args:
         UBUNTU_VERSION: ${UBUNTU_VERSION:-26.04}
     image: bareos-debs:25.1.3-ubuntu${UBUNTU_VERSION:-26.04}
-    profiles: ["build"]
+    scale: 0 # not a profile: older Compose (5.1.3 on GitHub runners) rejects a service: context in an inactive profile
 
   bareos-dir:
     <<: *hardening
