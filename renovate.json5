@@ -4,7 +4,6 @@
     'config:best-practices', // pins digests, groups monorepos, enables vulnerability alerts
     ':semanticCommits',
   ],
-  platform: 'github',
   baseBranchPatterns: ['main'],
   timezone: 'Asia/Jerusalem',
   schedule: ['before 6am'],
@@ -19,6 +18,8 @@
     'pre-commit',
     'custom.regex',
   ],
+  // Off by default in Renovate; enabledManagers alone does not turn it on
+  'pre-commit': { enabled: true, pinDigests: false }, // keep readable version tags in rev:
 
   // Keep digests fresh for pinned images (ubuntu:26.04@sha256..., postgres:19@sha256...)
   pinDigests: true,
@@ -62,10 +63,13 @@
 
   customManagers: [
     {
-      // ARG BAREOS_RESTAPI_VERSION=25.1.1 in api/Dockerfile
+      // ARG BAREOS_RESTAPI_VERSION=25.1.1 in api/Dockerfile and the bareos-api image tag in compose
       customType: 'regex',
-      managerFilePatterns: ['/^api/Dockerfile$/'],
-      matchStrings: ['ARG BAREOS_RESTAPI_VERSION=(?<currentValue>\\S+)'],
+      managerFilePatterns: ['/^api/Dockerfile$/', '/^docker-compose\\.yml$/'],
+      matchStrings: [
+        'ARG BAREOS_RESTAPI_VERSION=(?<currentValue>\\S+)',
+        'image: bareos-api:(?<currentValue>[\\d.]+)-ubuntu',
+      ],
       depNameTemplate: 'bareos-restapi',
       datasourceTemplate: 'pypi',
     },

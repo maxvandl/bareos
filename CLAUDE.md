@@ -122,7 +122,8 @@ and exits when either does.
 - CodeQL runs through GitHub's default setup — do not add a CodeQL workflow
   file, it is rejected while default setup is enabled.
 - Renovate (`renovate.json5`) is the only dependency bot; two custom regex
-  managers track `BAREOS_RESTAPI_VERSION` and `PG_CLIENT_VERSION`.
+  managers track `BAREOS_RESTAPI_VERSION` (with the `bareos-api` tag in
+  `docker-compose.yml`) and `PG_CLIENT_VERSION`.
 
 ## Conventions
 
